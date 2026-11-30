@@ -37,7 +37,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python experiments/coaster/private_input.py "$RUNNER_TEMP/ride.mp4"
       - name: Estimate geometry in an empty workspace using only the ride images
-        run: python experiments/coaster/visual_loops/global_sfm.py "$RUNNER_TEMP/ride.mp4" "$RUNNER_TEMP/sfm" numerical
+        run: python experiments/coaster/visual_loops/global_sfm.py "$RUNNER_TEMP/ride.mp4" "$RUNNER_TEMP/sfm" numerical --dense
       - uses: actions/upload-artifact@v4
         with:
           name: video-only-geometry

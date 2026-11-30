@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 import pycolmap as pcm
 
-def frames(video,folder):
+def frames(video,folder,dense=False):
     folder.mkdir(parents=True,exist_ok=True)
     cap=cv2.VideoCapture(str(video))
     fps=cap.get(cv2.CAP_PROP_FPS)
@@ -17,10 +17,11 @@ def frames(video,folder):
     names=[]
     for idx in range(int(cap.get(cv2.CAP_PROP_FRAME_COUNT))):
         if not cap.grab():break
-        if idx%6:continue
+        stride=2 if dense and 90*30<=idx<=196*30 else 6
+        if idx%stride:continue
         ok,im=cap.retrieve()
         if not ok:raise ValueError(idx)
-        name=f"{idx//6:05d}.png"
+        name=f"{idx:05d}.png"
         assert cv2.imwrite(str(folder/name),im,[cv2.IMWRITE_PNG_COMPRESSION,1])
         names.append(name)
     cap.release()
@@ -39,7 +40,8 @@ def pair_list(db,names,dst):
     def root(d):
         x=d.astype(np.float32)
         return np.sqrt(x/np.maximum(x.sum(1,keepdims=True),1))
-    ids=np.arange(0,len(names),2)
+    ticks=np.array([int(Path(n).stem) for n in names])
+    ids=np.flatnonzero(ticks%12==0)
     score=np.zeros((len(ids),len(ids)),np.float32)
     for h in range(2):
         words=root(pool[rng.choice(len(pool),4096,replace=False)])
@@ -55,11 +57,11 @@ def pair_list(db,names,dst):
     proposals=set()
     for n,i in enumerate(ids):
         sim=score[n].copy()
-        sim[np.abs(ids-i)<40]=-np.inf
+        sim[np.abs(ticks[ids]-ticks[i])<240]=-np.inf
         for _ in range(10):
             j=np.argmax(sim)
             proposals.add(tuple(sorted((int(i),int(ids[j])))))
-            sim[np.abs(ids-ids[j])<10]=-np.inf
+            sim[np.abs(ticks[ids]-ticks[ids[j]])<60]=-np.inf
     local={(i,i+j) for i in range(len(names)) for j in (1,2,3,5,8,13) if i+j<len(names)}
     pairs=sorted(proposals|local)
     dst.write_text("".join(f"{names[i]} {names[j]}\n" for i,j in pairs))
@@ -72,7 +74,7 @@ def export(models,out):
         for image in sorted(scene.images.values(),key=lambda x:x.name):
             pose=image.cam_from_world()
             if pose is None:continue
-            time_s=int(Path(image.name).stem)/5
+            time_s=int(Path(image.name).stem)/30
             camrows.append((time_s,*image.projection_center(),*pose.rotation.matrix().ravel(),image.num_points3D))
         with (out/f"model-{mid}-poses.csv").open("w",newline="") as stream:
             w=csv.writer(stream);w.writerow(["t","cx","cy","cz",*[f"r{i}{j}" for i in range(3) for j in range(3)],"points"]);w.writerows(camrows)
@@ -80,10 +82,10 @@ def export(models,out):
         for pt in scene.points3D.values():
             times=sorted(int(Path(scene.images[x.image_id].name).stem) for x in pt.track.elements)
             if len(times)<4 or pt.error>2:continue
-            pts.append([*pt.xyz,float(pt.error),len(times),times[0]/5,times[-1]/5])
+            pts.append([*pt.xyz,float(pt.error),len(times),times[0]/30,times[-1]/30])
             # Count tracks spanning discontinuous visits, rather than continuous visibility.
             for u,v in zip(times,times[1:]):
-                if v-u>=40: loops[(u//25,v//25)]=loops.get((u//25,v//25),0)+1
+                if v-u>=240: loops[(u//150,v//150)]=loops.get((u//150,v//150),0)+1
         arr=np.array(pts,dtype=np.float32).reshape(-1,7)
         np.savez_compressed(out/f"model-{mid}-points.npz",points=arr)
         with (out/f"model-{mid}-reobservations.csv").open("w",newline="") as stream:
@@ -94,11 +96,13 @@ def export(models,out):
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument("video",type=Path);parser.add_argument("workspace",type=Path);parser.add_argument("output",type=Path)
+    parser.add_argument("--dense",action="store_true")
     a=parser.parse_args()
     a.workspace.mkdir(exist_ok=True,parents=True);a.output.mkdir(exist_ok=True,parents=True)
     image_dir=a.workspace/"images";db=a.workspace/"features.db";pairs=a.workspace/"pairs.txt"
     cv2.setNumThreads(2);cv2.setRNGSeed(712)
-    names=frames(a.video,image_dir); assert len(names)==1515
+    names=frames(a.video,image_dir,a.dense)
+    assert len(names)==(2575 if a.dense else 1515)
     mask=np.ones((360,640),np.uint8)*255
     cv2.fillPoly(mask,[np.int32([[19,360],[96,288],[205,234],[294,205],[384,227],[506,274],[634,360]])],0)
     mask_path=a.workspace/"mask.png";cv2.imwrite(str(mask_path),mask)
