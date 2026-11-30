@@ -169,7 +169,7 @@ def main():
         ls=shifts[:,2].copy()
         if calibrated:
             angles=-np.asarray(rotation_validation["up"])[None,:]*shifts[:,0,None]
-            ls+=lw*x[-1]
+            ls=(1-lw)*ls+lw*x[-1]
         v=Rotation.from_rotvec(angles).apply(vec)*np.exp(ls[:,None])
         return np.vstack([np.zeros(3),np.cumsum(v[:-1],axis=0)]),angles,ls
     def resid(x):
@@ -181,7 +181,14 @@ def main():
         if calibrated:
             return np.r_[err.ravel(),(coef/[.10,.02,.22]).ravel(),(np.diff(coef,axis=0)/[.04,.01,.10]).ravel(),coef[0]/.002,x[-1]/.65]
         return np.r_[err.ravel(),(coef/[.3,.16,.4]).ravel(),(np.diff(coef,axis=0)/[.12,.08,.18]).ravel(),coef[0]/.002]
-    fit=least_squares(resid,np.zeros(3*len(knots)+int(calibrated)),loss="soft_l1",max_nfev=80,ftol=1e-5)
+    bounds=(-np.inf,np.inf)
+    if calibrated:
+        # Monocular similarity constraints also admit a collapsed stationary solution.
+        # Retain the separately measured nonzero lift and constrain corrections to the
+        # visual azimuth and velocity, even when an inconsistent closure remains.
+        lim=np.tile([np.deg2rad(14),.03,np.log(1.65)],len(knots))
+        bounds=(np.r_[-lim,np.log(.75)],np.r_[lim,np.log(1.65)])
+    fit=least_squares(resid,np.zeros(3*len(knots)+int(calibrated)),bounds=bounds,loss="soft_l1",max_nfev=120,ftol=1e-5)
     path,angles,_=predict(fit.x)
     if calibrated:
         W=Rotation.from_rotvec(angles).as_matrix()@W
@@ -190,8 +197,12 @@ def main():
     path=path@W[0];R=W.transpose(0,2,1)@W[0]
     observed=np.zeros(N,bool);observed[idx]=True
     attitude=np.zeros(N,bool);attitude[frame]=True
+    smoother={}
+    if calibrated:
+        from reobservation_positions import smooth
+        path,smoother=smooth(path,st,sc,sn,loops,speed,attitude,observed,depth_used)
     np.savez_compressed(args.work/(args.output+".npz"),t=t,C=path,Rcw=R,rail=observed,orientation=attitude,depth=depth_used)
-    report=dict(rail_speed_frames=len(idx),depth_speed_frames=int(depth_used.sum()),poses_with_strong_rotation=len(frame),total=len(t),orientation_holdout=rotation_validation,dynamics=dynamics,reobservation_constraints=len(pairs)-1,
+    report=dict(rail_speed_frames=len(idx),depth_speed_frames=int(depth_used.sum()),poses_with_strong_rotation=len(frame),total=len(t),orientation_holdout=rotation_validation,dynamics=dynamics,station_smoothing=smoother,reobservation_constraints=len(pairs)-1,
                 longest_rail_gap_s=float(max(np.diff(idx))/5),closure_raw=float(np.linalg.norm(vec[:-1].sum(0)-target)),
                 closure_fit=float(np.linalg.norm(path[-1]-target@W[0])),interval_speed=[round(float(np.median(speed[(t>=a)&(t<a+10)])),4) for a in range(0,300,10)])
     print(report,flush=True);(args.work/(args.output+".json")).write_text(json.dumps(report,indent=2))

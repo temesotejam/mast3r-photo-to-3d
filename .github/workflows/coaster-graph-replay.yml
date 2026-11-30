@@ -1,0 +1,41 @@
+name: Verify the final video-only pose graph
+on:
+  workflow_dispatch:
+  push:
+    branches: [coaster-visual-loops]
+    paths: ['.github/workflows/coaster-graph-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install numerical dependencies
+        run: python -m pip install -q numpy==1.26.4 scipy==1.13.1 opencv-python-headless==4.10.0.84
+      - name: Restore image measurements from the verified input runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 46361055463 -n video-only-refined -D motion
+          gh run download 46357144286 -n video-only-geometry -D scene
+          gh run download 46358276173 -n depth-motion -D depth
+          gh run download 46358865413 -n scene-vertical -D gravity
+      - name: Solve the graph and verify that station reobservations agree
+        run: |
+          python experiments/coaster/visual_loops/fuse_video.py scene --work motion --depth depth/depth-travel.csv --vertical gravity/scene-vertical.csv --clearance motion/track-clearance.csv --bearings motion/yaw-links.csv
+          python -c "import json; q=json.load(open('motion/fused.json'))['station_smoothing']; assert q['fixes'] >= 2 and q['final_median_residual'] < q['prior_median_residual']"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-graph-final
+          path: motion/
+          retention-days: 14
