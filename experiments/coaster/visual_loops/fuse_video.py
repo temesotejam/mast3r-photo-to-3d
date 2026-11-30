@@ -2,22 +2,18 @@
 import argparse
 import csv
 import json
-import os
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path("work/loop-libs").resolve()))
 import numpy as np
 from scipy.ndimage import median_filter
 from scipy.optimize import least_squares
-from scipy.spatial.transform import Rotation, Slerp
+from scipy.spatial.transform import Rotation
 from visual_orientation import fit_rotations
 ROOT=Path("work/visual-loops")
 
 def norm(x):
     return x/np.maximum(np.linalg.norm(x,axis=-1,keepdims=True),1e-12)
-
-def orientation(series):
-    return Rotation.from_matrix(np.array(series,copy=True))
 
 def camera_data(folder):
     with (folder/"model-0-poses.csv").open() as stream:rows=list(csv.DictReader(stream))
@@ -33,7 +29,10 @@ def main():
     parser.add_argument("--depth",type=Path)
     parser.add_argument("--vertical",type=Path)
     parser.add_argument("--clearance",type=Path)
+    parser.add_argument("--bearings",type=Path)
     parser.add_argument("--output",default="fused");args=parser.parse_args()
+    if args.bearings and not (args.vertical and args.clearance and args.depth):
+        parser.error("--bearings requires --vertical, --clearance and --depth")
     with np.load(args.work/"vo-fresh.npz") as vo:
         base,prior=vo["C"],vo["Rcw"]
     N=len(base);t=np.arange(N)/5
@@ -64,6 +63,9 @@ def main():
     with (args.sfm/"model-0-reobservations.csv").open() as stream:
         loops=[tuple(map(int,r.values())) for r in csv.DictReader(stream)]
     W,attitude,rotation_validation=fit_rotations(prior,st,sr,sn,loops,args.vertical)
+    if args.bearings:
+        from bearing_graph import refine
+        W,rotation_validation["azimuth"]=refine(W,args.vertical,args.bearings,st,sr,sn,loops)
     frame=np.flatnonzero(attitude)
     depth_used=np.zeros(N,bool)
     if args.depth:
@@ -158,19 +160,32 @@ def main():
     pairs=np.asarray(pairs);targets=np.array(targets);sigma=np.array(sigma)
     knots=np.unique(np.r_[np.arange(0,N,30),N-1])
     F=np.arange(N)
+    calibrated=bool(args.bearings)
     def predict(x):
-        coef=x.reshape(-1,3)
+        coef=x[:len(knots)*3].reshape(-1,3)
         shifts=np.column_stack([np.interp(F,knots,y) for y in coef.T])
         # Smooth yaw and pitch drift and positive local scale, constrained by historical views.
         angles=np.column_stack([shifts[:,1],shifts[:,0],np.zeros(N)])
-        v=Rotation.from_rotvec(angles).apply(vec)*np.exp(shifts[:,2,None])
-        return np.vstack([np.zeros(3),np.cumsum(v[:-1],axis=0)]),angles
+        ls=shifts[:,2].copy()
+        if calibrated:
+            angles=-np.asarray(rotation_validation["up"])[None,:]*shifts[:,0,None]
+            ls+=lw*x[-1]
+        v=Rotation.from_rotvec(angles).apply(vec)*np.exp(ls[:,None])
+        return np.vstack([np.zeros(3),np.cumsum(v[:-1],axis=0)]),angles,ls
     def resid(x):
-        coef=x.reshape(-1,3);p,_=predict(x)
-        err=(p[pairs[:,1]]-p[pairs[:,0]]-targets)/sigma[:,None]
+        coef=x[:len(knots)*3].reshape(-1,3);p,ang,ls=predict(x)
+        tar=targets
+        if calibrated:
+            tar=Rotation.from_rotvec(ang[pairs[:,0]]).apply(targets)*np.exp(ls[pairs[:,0],None])
+        err=(p[pairs[:,1]]-p[pairs[:,0]]-tar)/sigma[:,None]
+        if calibrated:
+            return np.r_[err.ravel(),(coef/[.10,.02,.22]).ravel(),(np.diff(coef,axis=0)/[.04,.01,.10]).ravel(),coef[0]/.002,x[-1]/.65]
         return np.r_[err.ravel(),(coef/[.3,.16,.4]).ravel(),(np.diff(coef,axis=0)/[.12,.08,.18]).ravel(),coef[0]/.002]
-    fit=least_squares(resid,np.zeros(3*len(knots)),loss="soft_l1",max_nfev=60,ftol=1e-5)
-    path,angles=predict(fit.x)
+    fit=least_squares(resid,np.zeros(3*len(knots)+int(calibrated)),loss="soft_l1",max_nfev=80,ftol=1e-5)
+    path,angles,_=predict(fit.x)
+    if calibrated:
+        W=Rotation.from_rotvec(angles).as_matrix()@W
+        dynamics["lift_speed_fitted"]=float(lift_speed*np.exp(fit.x[-1]))
     # Fitted angular adjustments modify the path tangent; camera orientation stays image-derived.
     path=path@W[0];R=W.transpose(0,2,1)@W[0]
     observed=np.zeros(N,bool);observed[idx]=True

@@ -53,6 +53,10 @@ jobs:
         run: python experiments/coaster/visual_loops/track_clearance.py "$RUNNER_TEMP/ride.mp4" scene motion/track-clearance.csv
       - name: Refine the trajectory from within-video repeat observations
         run: python experiments/coaster/visual_loops/fuse_video.py scene --work motion --depth depth/depth-travel.csv --vertical gravity/scene-vertical.csv --clearance motion/track-clearance.csv
+      - name: Measure gravity-leveled feature bearings from the source video
+        run: python experiments/coaster/visual_loops/horizon_yaw.py "$RUNNER_TEMP/ride.mp4" motion/fused.npz gravity/scene-vertical.csv motion/rail-flows.npy motion/yaw-links.csv
+      - name: Solve the camera azimuth graph and the final trajectory
+        run: python experiments/coaster/visual_loops/fuse_video.py scene --work motion --depth depth/depth-travel.csv --vertical gravity/scene-vertical.csv --clearance motion/track-clearance.csv --bearings motion/yaw-links.csv
       - uses: actions/upload-artifact@v4
         with:
           name: video-only-refined
