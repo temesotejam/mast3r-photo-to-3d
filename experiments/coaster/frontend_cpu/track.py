@@ -87,6 +87,8 @@ def run(args):
 
     model = AsymmetricMASt3R.from_pretrained(MODEL, revision=MODEL_REVISION).to("cpu").eval()
     frames = video_frames(args.video, args.fps) if args.video else photo_frames(args.photos)
+    if args.video:
+        frames = ((t, rgb) for t, rgb in frames if t >= args.start - 1e-6 and (args.end is None or t <= args.end + 1e-6))
     keyframes = Keyframes()
     tracker = FrameTracker(model, keyframes, "cpu")
     pose = cpu_ops.Sim3.Identity(1)
@@ -120,6 +122,10 @@ def run(args):
                 writer.writerow([timestamp, *pose.matrix[:3, 3].tolist()])
                 previous_time = timestamp
                 count += 1
+                if count % 50 == 0:
+                    print(f"Tracked {count} poses through {timestamp:.2f}", flush=True)
+                    output.flush()
+                    evidence.flush()
                 if args.limit is not None and count >= args.limit:
                     break
     stats = dict(method="MASt3R-SLAM CPU frontend", axis=time_field, poses=count,
@@ -127,8 +133,8 @@ def run(args):
                  downsample=args.downsample, global_optimization=False, relocalization=False)
     (args.output / "summary.json").write_text(json.dumps(stats, indent=2))
     print(json.dumps(stats), flush=True)
-    if count < 2:
-        raise ValueError("Fewer than two observed poses")
+    if count == 0 or (not args.video and count < 2):
+        raise ValueError("Insufficient input poses")
 
 
 if __name__ == "__main__":
@@ -136,6 +142,8 @@ if __name__ == "__main__":
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--photos", type=Path)
     source.add_argument("--video", type=Path)
+    parser.add_argument("--start", type=float, default=0.0)
+    parser.add_argument("--end", type=float)
     parser.add_argument("--fps", type=float, default=5)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--downsample", type=int, default=2)
