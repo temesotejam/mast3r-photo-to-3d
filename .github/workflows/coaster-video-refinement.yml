@@ -1,0 +1,57 @@
+name: Refine the camera trajectory from one ride video
+on:
+  workflow_dispatch:
+  push:
+    branches: [coaster-visual-loops]
+    paths: ['.github/workflows/coaster-video-refinement.yml']
+permissions:
+  contents: read
+  actions: read
+  checks: read
+  statuses: write
+jobs:
+  reconstruct:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '2'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the CPU video solvers
+        run: python -m pip install -q numpy==1.26.4 scipy==1.13.1 opencv-python-headless==4.10.0.84 cryptography==44.0.3
+      - name: Receive the encrypted source on the temporary worker
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python experiments/coaster/private_input.py "$RUNNER_TEMP/ride.mp4"
+      - name: Measure short-baseline travel and local camera rotation
+        run: |
+          mkdir -p motion
+          python experiments/coaster/visual_loops/rail_motion.py "$RUNNER_TEMP/ride.mp4" motion/rail-flows.npy &
+          PID=$!
+          python experiments/coaster/visual_loops/video_odometry.py "$RUNNER_TEMP/ride.mp4" motion/vo-fresh.npz
+          wait "$PID"
+      - name: Wait for same-input numeric geometry and depth measurements
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for RUN in 46357144286 46358276173; do
+            REF=$(gh api "repos/$GITHUB_REPOSITORY/contents/input-sessions/$RUN-1.json?ref=coaster-input-manifests" --jq .content | base64 -d | jq -r .sha256)
+            test "$(sha256sum "$RUNNER_TEMP/ride.mp4" | cut -d' ' -f1)" = "$REF"
+            gh run watch "$RUN" --exit-status --interval 30
+          done
+          gh run download 46357144286 -n video-only-geometry -D scene
+          gh run download 46358276173 -n depth-motion -D depth
+      - name: Refine the trajectory from within-video repeat observations
+        run: python experiments/coaster/visual_loops/fuse_video.py scene --work motion --depth depth/depth-travel.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-only-refined
+          path: motion/
+          retention-days: 7
