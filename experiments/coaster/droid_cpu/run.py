@@ -159,7 +159,9 @@ if __name__=="__main__":
     p.add_argument("--start",type=float,default=0)
     p.add_argument("--end",type=float,default=302.8)
     p.add_argument("--output",type=Path,required=True)
+    p.add_argument("--width",type=int,choices=(256,512),default=256)
     args=p.parse_args()
+    WIDTH,HEIGHT=args.width,args.width*9//16
     with tempfile.TemporaryDirectory() as temp:
         prepare(args.repo,temp)
         run(args)
