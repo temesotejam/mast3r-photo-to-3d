@@ -1,0 +1,44 @@
+name: Reconstruct the ride from image correspondences
+on:
+  workflow_dispatch:
+  push:
+    branches: [coaster-visual-loops]
+    paths: ['.github/workflows/coaster-visual-loops.yml', 'experiments/coaster/visual_loops/global_sfm.py']
+permissions:
+  contents: read
+  statuses: write
+jobs:
+  reconstruct:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      OMP_NUM_THREADS: 4
+      OPENBLAS_NUM_THREADS: 2
+      PYTHONUNBUFFERED: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the image reconstruction dependencies
+        run: python -m pip install -q 'numpy<2' opencv-python-headless==4.10.0.84 pycolmap==4.0.2 cryptography==44.0.3
+      - name: Export the pinned numerical solver for offline replay
+        run: python -m pip download --only-binary=:all: --no-deps --platform win_amd64 --abi cp39 --implementation cp --python-version 39 scipy==1.13.1 -d "$RUNNER_TEMP/replay"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: replay-dependency
+          path: ${{ runner.temp }}/replay
+          retention-days: 1
+      - name: Receive the encrypted source on the temporary worker
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python experiments/coaster/private_input.py "$RUNNER_TEMP/ride.mp4"
+      - name: Estimate geometry in an empty workspace using only the ride images
+        run: python experiments/coaster/visual_loops/global_sfm.py "$RUNNER_TEMP/ride.mp4" "$RUNNER_TEMP/sfm" numerical
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-only-geometry
+          path: numerical/
+          retention-days: 7
