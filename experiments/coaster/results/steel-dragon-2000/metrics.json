@@ -1,0 +1,159 @@
+{
+  "global": {
+    "current": {
+      "poses": 1515,
+      "last_s": 302.8,
+      "high_speed": {
+        "window_s": [
+          92.0,
+          189.25
+        ],
+        "duration_s": 97.25,
+        "seconds": {
+          "observed": 54.25,
+          "weak": 19.0,
+          "inferred": 24.0,
+          "unknown": 0.0
+        },
+        "observed_pct_of_window": 55.7841,
+        "observed_plus_weak_pct_of_window": 75.3213,
+        "source_seconds": {
+          "local_vo": 53.85,
+          "forward_motion_prior": 24.0,
+          "weak_local_vo": 5.6,
+          "two_view_direction_estimated_speed": 9.2,
+          "weak_local_two_view": 2.2,
+          "offline_multiview_scale_prior": 2.0,
+          "geometric_bridge": 0.4
+        }
+      },
+      "map": {
+        "calibration": "ok",
+        "fitted_scale_m": 2.1532550616285087,
+        "yaw_deg": -176.1362041100981,
+        "calibration_rmse_m": 25.675703999435626,
+        "held_out_available": 8,
+        "held_out_total": 8,
+        "held_out_median_m": 135.99938819088098,
+        "held_out_rmse_m": 195.11842951408164,
+        "held_out_max_m": 345.4754878069408
+      }
+    },
+    "MASt3R": {
+      "poses": 113,
+      "last_s": 22.4,
+      "high_speed": {
+        "window_s": [
+          92.0,
+          189.25
+        ],
+        "duration_s": 97.25,
+        "seconds": {
+          "observed": 0.0,
+          "weak": 0.0,
+          "inferred": 0.0,
+          "unknown": 97.25
+        },
+        "observed_pct_of_window": null,
+        "observed_plus_weak_pct_of_window": null,
+        "source_seconds": {
+          "no_evidence_recorded": 97.25
+        }
+      },
+      "map": {
+        "calibration": "calibration_pose_unavailable",
+        "fitted_scale_m": null,
+        "yaw_deg": null,
+        "calibration_rmse_m": null,
+        "held_out_available": 0,
+        "held_out_total": 8,
+        "held_out_median_m": null,
+        "held_out_rmse_m": null,
+        "held_out_max_m": null
+      }
+    },
+    "DROID": {
+      "poses": 1515,
+      "last_s": 302.8,
+      "high_speed": {
+        "window_s": [
+          92.0,
+          189.25
+        ],
+        "duration_s": 97.25,
+        "seconds": {
+          "observed": 28.45,
+          "weak": 26.0,
+          "inferred": 0.0,
+          "unknown": 42.8
+        },
+        "observed_pct_of_window": 29.2545,
+        "observed_plus_weak_pct_of_window": 55.9897,
+        "source_seconds": {
+          "filler_reprojection_and_weight": 97.25
+        }
+      },
+      "map": {
+        "calibration": "ok",
+        "fitted_scale_m": 5.041257032099379,
+        "yaw_deg": 146.42566929796476,
+        "calibration_rmse_m": 64.37388342006575,
+        "held_out_available": 8,
+        "held_out_total": 8,
+        "held_out_median_m": 167.71911835580082,
+        "held_out_rmse_m": 204.56978216236533,
+        "held_out_max_m": 345.3639018960825
+      }
+    }
+  },
+  "turn": {
+    "reference_path_length": 16.14489291134191,
+    "split_s": 121.9,
+    "methods": {
+      "current": {
+        "poses": 44,
+        "fit_available": 22,
+        "hold_available": 22,
+        "positive_scale": true,
+        "last_s": 126.2,
+        "shape_hold_rmse_pct_ref_length": 17.884866041878816,
+        "net_displacement_direction_deg": 21.489224576937513,
+        "scale": 0.24518140760559035,
+        "hold_rmse_pct_ref_length": 20.593147953955175,
+        "hold_median_pct_ref_length": 16.272763992365558
+      },
+      "DROID": {
+        "poses": 44,
+        "fit_available": 22,
+        "hold_available": 22,
+        "positive_scale": false,
+        "last_s": 126.2,
+        "shape_hold_rmse_pct_ref_length": 31.01940409226376,
+        "net_displacement_direction_deg": 22.290139934399193
+      },
+      "MASt3R": {
+        "poses": 1,
+        "fit_available": 1,
+        "hold_available": 0,
+        "positive_scale": false,
+        "last_s": 117.6
+      },
+      "MASt3R graph": {
+        "poses": 1,
+        "fit_available": 1,
+        "hold_available": 0,
+        "positive_scale": false,
+        "last_s": 117.6
+      },
+      "DROID 512": {
+        "poses": 44,
+        "fit_available": 22,
+        "hold_available": 22,
+        "positive_scale": false,
+        "last_s": 126.2,
+        "shape_hold_rmse_pct_ref_length": 25.36327111853573,
+        "net_displacement_direction_deg": 17.756669402114547
+      }
+    }
+  }
+}
