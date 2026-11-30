@@ -1,0 +1,63 @@
+name: Reconstruct from one video
+on:
+  workflow_dispatch:
+    inputs:
+      video_path:
+        description: Repository-relative video file (leave empty for an encrypted hand-off)
+        type: string
+        required: false
+      preset:
+        description: Reconstruction preset
+        type: choice
+        options: [general, steel-dragon]
+        default: general
+permissions:
+  contents: read
+  statuses: write
+jobs:
+  reconstruct:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '2'
+      VIDEO_PATH: ${{ inputs.video_path }}
+      PRESET: ${{ inputs.preset }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU reconstruction dependencies
+        shell: bash
+        run: |
+          python -m pip install -q numpy==1.26.4 scipy==1.13.1 opencv-python==4.10.0.84 pycolmap==4.0.2 cryptography==44.0.3
+          if [[ "$PRESET" == steel-dragon ]]; then
+            python -m pip install -q torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cpu
+            python -m pip install -q transformers==4.52.4 Pillow 'git+https://github.com/cvg/GeoCalib.git@1dedb29f94fc11b896c5f572005978aeebccd67f'
+          fi
+      - name: Receive encrypted footage
+        if: inputs.video_path == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python experiments/coaster/private_input.py "$RUNNER_TEMP/ride.mp4"
+      - name: Reconstruct from the selected video
+        shell: bash
+        run: |
+          source_video="$RUNNER_TEMP/ride.mp4"
+          if [[ -n "$VIDEO_PATH" ]]; then
+            source_video=$(realpath -e -- "$GITHUB_WORKSPACE/$VIDEO_PATH")
+            [[ "$source_video" == "$GITHUB_WORKSPACE/"* && -f "$source_video" ]]
+          fi
+          args=()
+          if [[ "$PRESET" == steel-dragon ]]; then args+=(--steel-dragon); fi
+          python experiments/coaster/visual_loops/reconstruct_video.py "$source_video" "$RUNNER_TEMP/result" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-reconstruction
+          path: |
+            ${{ runner.temp }}/result/geometry/
+            ${{ runner.temp }}/result/motion/
+          retention-days: 14
