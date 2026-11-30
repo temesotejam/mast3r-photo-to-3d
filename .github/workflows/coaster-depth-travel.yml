@@ -1,0 +1,39 @@
+name: Measure travel from outdoor depth and video correspondences
+on:
+  workflow_dispatch:
+  push:
+    branches: [coaster-visual-loops]
+    paths: ['.github/workflows/coaster-depth-travel.yml', 'experiments/coaster/visual_loops/depth_travel.py']
+permissions:
+  contents: read
+  statuses: write
+jobs:
+  reconstruct:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '2'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU depth inference
+        run: |
+          python -m pip install -q torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q 'numpy<2' opencv-python-headless==4.10.0.84 'transformers==4.52.4' Pillow cryptography==44.0.3
+      - name: Receive the encrypted source on the temporary worker
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python experiments/coaster/private_input.py "$RUNNER_TEMP/ride.mp4"
+      - name: Estimate motion from held-out feature correspondences
+        run: python experiments/coaster/visual_loops/depth_travel.py "$RUNNER_TEMP/ride.mp4" numerical
+      - uses: actions/upload-artifact@v4
+        with:
+          name: depth-motion
+          path: numerical/
+          retention-days: 7
