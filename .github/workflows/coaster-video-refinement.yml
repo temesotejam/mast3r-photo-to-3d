@@ -41,15 +41,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for RUN in 46357144286 46358276173; do
+          for RUN in 46357144286 46358276173 46358865413; do
             REF=$(gh api "repos/$GITHUB_REPOSITORY/contents/input-sessions/$RUN-1.json?ref=coaster-input-manifests" --jq .content | base64 -d | jq -r .sha256)
             test "$(sha256sum "$RUNNER_TEMP/ride.mp4" | cut -d' ' -f1)" = "$REF"
             gh run watch "$RUN" --exit-status --interval 30
           done
           gh run download 46357144286 -n video-only-geometry -D scene
           gh run download 46358276173 -n depth-motion -D depth
+          gh run download 46358865413 -n scene-vertical -D gravity
+      - name: Measure the clearance of reconstructed track features
+        run: python experiments/coaster/visual_loops/track_clearance.py "$RUNNER_TEMP/ride.mp4" scene motion/track-clearance.csv
       - name: Refine the trajectory from within-video repeat observations
-        run: python experiments/coaster/visual_loops/fuse_video.py scene --work motion --depth depth/depth-travel.csv
+        run: python experiments/coaster/visual_loops/fuse_video.py scene --work motion --depth depth/depth-travel.csv --vertical gravity/scene-vertical.csv --clearance motion/track-clearance.csv
       - uses: actions/upload-artifact@v4
         with:
           name: video-only-refined

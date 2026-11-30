@@ -31,6 +31,8 @@ def main():
     parser=argparse.ArgumentParser();parser.add_argument("sfm",type=Path)
     parser.add_argument("--work",type=Path,default=ROOT)
     parser.add_argument("--depth",type=Path)
+    parser.add_argument("--vertical",type=Path)
+    parser.add_argument("--clearance",type=Path)
     parser.add_argument("--output",default="fused");args=parser.parse_args()
     with np.load(args.work/"vo-fresh.npz") as vo:
         base,prior=vo["C"],vo["Rcw"]
@@ -61,7 +63,7 @@ def main():
         speed[a+1:b]=baseline[a+1:b]*np.linspace(gain[0],gain[1],b-a+1)[1:-1]
     with (args.sfm/"model-0-reobservations.csv").open() as stream:
         loops=[tuple(map(int,r.values())) for r in csv.DictReader(stream)]
-    W,attitude,rotation_validation=fit_rotations(prior,st,sr,sn,loops)
+    W,attitude,rotation_validation=fit_rotations(prior,st,sr,sn,loops,args.vertical)
     frame=np.flatnonzero(attitude)
     depth_used=np.zeros(N,bool)
     if args.depth:
@@ -83,6 +85,16 @@ def main():
         gain=vs[ix]/speed[ix]
         gain=median_filter(np.log(np.maximum(gain,1e-8)),size=5,mode="nearest")
         speed*=np.exp(np.interp(t,t[ix],gain))
+    if args.clearance:
+        measurements=np.loadtxt(args.clearance,delimiter=",",skiprows=1,ndmin=2)
+        ix=np.rint(measurements[:,0]*5).astype(int)
+        val=np.maximum(measurements[:,-1]/5,1e-6)
+        # Align two independent scale cues on the station approach, where the visible
+        # track and background overlap, then blend according to multiview support.
+        shared=((t[ix]<16)|(t[ix]>195))&(measurements[:,1]>=10)
+        factor=np.exp(np.median(np.log(speed[ix[shared]]/val[shared])))
+        gain=median_filter(np.log(factor*val/speed[ix]),size=7,mode="nearest")
+        speed*=np.exp(.55*np.interp(t,t[ix],gain))
     # SfM camera displacement supplies an extra local direction only where it is forward and well observed.
     dense=norm(np.diff(sc,axis=0))
     mid=st[:-1]
@@ -92,6 +104,32 @@ def main():
         q=(np.abs(mid-t[i])<.36)&ok
         if q.sum()>=2:
             directions[i]=norm(directions[i]+norm(np.median(dc[q],axis=0)))
+    dynamics={}
+    if args.vertical and args.clearance and args.depth:
+        world_direction=np.einsum("nij,nj->ni",W,directions)
+        down=-np.asarray(rotation_validation["up"])
+        grade=median_filter(world_direction@down,size=7,mode="nearest")
+        # Powered ascent and free coasting are distinguishable directly in the movie.
+        # Fit velocities in one-second knots with a robust gravity/drag residual.
+        # Coasting is used only between the lift and the deceleration before the station.
+        sample=np.arange(0,N,5);zt=t[sample];obs=speed[sample]*5.
+        lift=(zt>=22)&(zt<=85);coast=(zt>=93)&(zt<=185)
+        start=np.flatnonzero(coast)[0];end=np.flatnonzero(coast)[-1]
+        g=np.array([grade[j:j+5].mean() for j in sample])
+        lift_speed=float(np.exp(np.median(np.log(np.maximum(obs[lift],.05)))))
+        u0=np.maximum(obs[start:end+1],.3)
+        def dynamic(x):
+            v=np.exp(x);mid_v=(v[1:]+v[:-1])/2.
+            accel=np.diff(v)-9.80665*g[start:end]+.00050*mid_v**2+.10
+            return np.r_[accel/.95,np.log(v/np.maximum(obs[start:end+1],.2))/1.05,
+                         np.log(v[0]/lift_speed)/.35,np.diff(v,n=2)/3.5]
+        v=np.exp(least_squares(dynamic,np.log(u0),loss="soft_l1",max_nfev=150).x)
+        slow=np.interp(t,zt[lift],np.full(lift.sum(),lift_speed))
+        lw=np.clip((t-17)/6,0,1)*np.clip((93-t)/5,0,1)
+        speed=(1-lw)*speed+lw*slow/5
+        blend=np.clip((t-92)/3,0,1)*np.clip((191-t)/6,0,1)
+        speed=(1-blend)*speed+blend*np.interp(t,zt[start:end+1],v)/5
+        dynamics=dict(lift_speed_prior=lift_speed,coasting_peak=float(max(v)),coasting_window_s=[93,185])
     vec=np.einsum("nij,nj->ni",W,directions)*speed[:,None]
     # The relative end pose is measured from common station structure, in initial-camera coordinates.
     fit=(st[:-1]<8)&(np.diff(st)<.25)&(sn[:-1]>65)&(np.linalg.norm(np.diff(sc,axis=0),axis=1)>1e-7)
@@ -138,7 +176,7 @@ def main():
     observed=np.zeros(N,bool);observed[idx]=True
     attitude=np.zeros(N,bool);attitude[frame]=True
     np.savez_compressed(args.work/(args.output+".npz"),t=t,C=path,Rcw=R,rail=observed,orientation=attitude,depth=depth_used)
-    report=dict(rail_speed_frames=len(idx),depth_speed_frames=int(depth_used.sum()),poses_with_strong_rotation=len(frame),total=len(t),orientation_holdout=rotation_validation,reobservation_constraints=len(pairs)-1,
+    report=dict(rail_speed_frames=len(idx),depth_speed_frames=int(depth_used.sum()),poses_with_strong_rotation=len(frame),total=len(t),orientation_holdout=rotation_validation,dynamics=dynamics,reobservation_constraints=len(pairs)-1,
                 longest_rail_gap_s=float(max(np.diff(idx))/5),closure_raw=float(np.linalg.norm(vec[:-1].sum(0)-target)),
                 closure_fit=float(np.linalg.norm(path[-1]-target@W[0])),interval_speed=[round(float(np.median(speed[(t>=a)&(t<a+10)])),4) for a in range(0,300,10)])
     print(report,flush=True);(args.work/(args.output+".json")).write_text(json.dumps(report,indent=2))
