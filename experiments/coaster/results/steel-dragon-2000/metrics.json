@@ -104,6 +104,54 @@
         "held_out_rmse_m": 204.56978216236533,
         "held_out_max_m": 345.3639018960825
       }
+    },
+    "MASt3R graph": {
+      "poses": 113,
+      "last_s": 22.4,
+      "high_speed": {
+        "window_s": [
+          92.0,
+          189.25
+        ],
+        "duration_s": 97.25,
+        "seconds": {
+          "observed": 0.0,
+          "weak": 0.0,
+          "inferred": 0.0,
+          "unknown": 97.25
+        },
+        "observed_pct_of_window": null,
+        "observed_plus_weak_pct_of_window": null,
+        "source_seconds": {
+          "no_evidence_recorded": 97.25
+        }
+      },
+      "map": {
+        "calibration": "calibration_pose_unavailable",
+        "fitted_scale_m": null,
+        "yaw_deg": null,
+        "calibration_rmse_m": null,
+        "held_out_available": 0,
+        "held_out_total": 8,
+        "held_out_median_m": null,
+        "held_out_rmse_m": null,
+        "held_out_max_m": null
+      },
+      "tracking": {
+        "method": "MASt3R-SLAM CPU graph adaptation",
+        "inputs": 116,
+        "poses": 113,
+        "keyframes": 107,
+        "missing": 3,
+        "relocalizations": 0,
+        "edges": 281,
+        "first_s": 0.0,
+        "last_input_s": 23.0,
+        "last_pose_s": 22.4,
+        "first_lost": 22.6,
+        "elapsed_s": 3771.7652521219998,
+        "continuity_trial": true
+      }
     }
   },
   "turn": {

@@ -32,3 +32,14 @@ DROID,182.45,第2トンネル入口,held_out,-143.28120998105916,-98.83644600018
 DROID,184.8,第2トンネル出口,held_out,-100.46730049132735,-78.94490400027479,-191.42300751387145,-30.543970533466876,103.03199017989144,ok
 DROID,189.25,最終ブレーキ入口,held_out,-65.98464781716369,-62.92516800067631,-192.2895777225533,-26.31866343647556,131.5027432976751,ok
 DROID,264.6,ホームへ進入,held_out,-2.688972387520405,19.813883999793802,-199.50424461271444,-1.455203652348203,197.96117162370942,ok
+MASt3R graph,0.0,ホーム前方・発車,calibration,0.0,0.0,,,,calibration_pose_unavailable
+MASt3R graph,18.5,巻き上げ坂の入口,calibration,-10.208979908341265,-32.17259999996443,,,,calibration_pose_unavailable
+MASt3R graph,92.0,巻き上げ坂の頂上,calibration,-196.92393030160204,-118.75017600036017,,,,calibration_pose_unavailable
+MASt3R graph,159.65,中間ブレーキ入口,held_out,-486.2664742547433,-258.16847400024926,,,,calibration_pose_unavailable
+MASt3R graph,163.85,中間ブレーキ出口,held_out,-431.1744433916196,-232.5746159999136,,,,calibration_pose_unavailable
+MASt3R graph,171.1,第1トンネル入口,held_out,-328.8749956157471,-185.04792000024665,,,,calibration_pose_unavailable
+MASt3R graph,174.15,第1トンネル出口,held_out,-272.7802970830079,-158.9881139999838,,,,calibration_pose_unavailable
+MASt3R graph,182.45,第2トンネル入口,held_out,-143.28120998105916,-98.83644600018783,,,,calibration_pose_unavailable
+MASt3R graph,184.8,第2トンネル出口,held_out,-100.46730049132735,-78.94490400027479,,,,calibration_pose_unavailable
+MASt3R graph,189.25,最終ブレーキ入口,held_out,-65.98464781716369,-62.92516800067631,,,,calibration_pose_unavailable
+MASt3R graph,264.6,ホームへ進入,held_out,-2.688972387520405,19.813883999793802,,,,calibration_pose_unavailable
