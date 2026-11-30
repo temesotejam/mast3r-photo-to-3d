@@ -2,6 +2,8 @@
 
 同じ乗車映像をGitHub ActionsのUbuntu CPUランナーで評価した。元映像は640×360、30 fps、9,090フレーム。全周評価は0.0～302.8秒を5 Hzで抽出した1,515時刻を使う。
 
+[3Dビューで軌跡を回転・再生する](https://temesotejam.github.io/mast3r-photo-to-3d/coaster-trajectory-comparison.html)
+
 ![推定軌跡と誤差](coaster-trajectory-comparison.png)
 
 ## 全周
@@ -39,10 +41,17 @@
 | MASt3R 追跡のみ | 1/44 | 算出不可 |
 | MASt3R 再照合あり | 1/44 | 算出不可 |
 | DROID 512 px | 44/44 | 25.4% |
+| MASt3R 30 fps追跡 | 44/44 | 77.6% |
 
 DROIDは学習済み重みを使用し、相関・SE(3)・バンドル調整をCPUで実装した。カメラの実校正値がないため、最初の92秒に含まれる8組の画像から焦点距離385 px（元画像幅640 px）を推定し、歪み補正を省略した。CUDA版との数値同等性は未検証。MASt3Rは公式FrameTrackerのCPU移植を使用し、発車からの連続試験では大域最適化と再局在化を無効にした。短区間から開始した推定は発車からの推定とは独立している。
 
 [再計算用データ・スクリプト一式](ride-measurements.zip) · [全地点の座標・誤差](landmarks.csv) · [集計値](metrics.json)
+
+30 fpsのMASt3Rはこの8.6秒間で259枚の位置を得た（CPU追跡時間 41.6分）。上表では同じ5 Hzの44時刻に間引いて位置誤差を比較した。
+
+## 12区間の局所形状
+
+全周から切り出した軌跡を、12の局所SfMに対して同じ前半合わせ・後半評価で比較した。各区間の参照経路長で正規化した3次元位置RMSEの中央値は現行VO 17.1%、DROID 256 px 24.0%。区間同士に時間の重複があり、参照も同じ動画から得ているため、これを独立した12回の測量とはみなせない。[区間ごとの比較](local-submaps.csv)
 
 ## 実行記録
 
@@ -50,3 +59,4 @@ DROIDは学習済み重みを使用し、相関・SE(3)・バンドル調整をC
 - [DROID 全周と右旋回](https://github.com/temesotejam/mast3r-photo-to-3d/actions/runs/46343978241)
 - [MASt3R 右旋回・再局在化と大域最適化](https://github.com/temesotejam/mast3r-photo-to-3d/actions/runs/46345602666)
 - [DROID 右旋回・512 px](https://github.com/temesotejam/mast3r-photo-to-3d/actions/runs/46345906592)
+- [MASt3R 右旋回・元の30 fpsで追跡し、比較には5 Hzの時刻を使用](https://github.com/temesotejam/mast3r-photo-to-3d/actions/runs/46346745834)

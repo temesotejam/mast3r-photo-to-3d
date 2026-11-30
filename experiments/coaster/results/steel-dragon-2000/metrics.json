@@ -153,6 +153,18 @@
         "last_s": 126.2,
         "shape_hold_rmse_pct_ref_length": 25.36327111853573,
         "net_displacement_direction_deg": 17.756669402114547
+      },
+      "MASt3R 30fps": {
+        "poses": 44,
+        "fit_available": 22,
+        "hold_available": 22,
+        "positive_scale": true,
+        "last_s": 126.2,
+        "shape_hold_rmse_pct_ref_length": 77.6366864334523,
+        "net_displacement_direction_deg": 16.09802607324111,
+        "scale": 5.463752346008247,
+        "hold_rmse_pct_ref_length": 33.396545589690895,
+        "hold_median_pct_ref_length": 31.369199633566275
       }
     }
   }
