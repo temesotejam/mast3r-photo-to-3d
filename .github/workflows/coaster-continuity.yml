@@ -1,16 +1,16 @@
-name: Measure MASt3R global graph on the right turn
+name: Measure continuous MASt3R graph tracking from departure
 on:
   workflow_dispatch:
   push:
-    branches: [coaster-mast-graph-cpu]
-    paths: ['.github/workflows/coaster-graph.yml', 'experiments/coaster/global_cpu/**']
+    branches: [coaster-mast-continuity]
+    paths: ['.github/workflows/coaster-continuity.yml', 'experiments/coaster/global_cpu/**']
 permissions:
   contents: read
   statuses: write
 jobs:
   ride:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 350
     env:
       OMP_NUM_THREADS: "4"
       OPENBLAS_NUM_THREADS: "1"
@@ -50,13 +50,13 @@ jobs:
         run: |
           python -m pip install -q cryptography==44.0.3
           python experiments/coaster/private_input.py "$RUNNER_TEMP/ride.mp4"
-      - name: Track and attempt relocalization throughout the right turn
+      - name: Track from departure with ASMK recovery and global optimization
         run: |
-          python experiments/coaster/global_cpu/run.py --slam-dir vendor/mast3r-slam --retrieval "$RUNNER_TEMP/MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric_retrieval_trainingfree.pth" --video "$RUNNER_TEMP/ride.mp4" --start 117.6 --end 126.2 --out results
+          python experiments/coaster/global_cpu/run.py --slam-dir vendor/mast3r-slam --retrieval "$RUNNER_TEMP/MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric_retrieval_trainingfree.pth" --video "$RUNNER_TEMP/ride.mp4" --start 0 --end 302.8 --continuity-trial --out results
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mast-graph-right-turn
+          name: mast-graph-continuity
           path: results/
           if-no-files-found: warn
           retention-days: 7

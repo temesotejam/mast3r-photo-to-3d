@@ -140,11 +140,17 @@ def run(a):
             k=len(frames)-1
             relative=(frames[k].T_WC.inv()*last).matrix.clone()
             records.append((t,k,relative,event))
+        # A 0.6-second gap exceeds the benchmark's permitted interpolation bracket.
+        # A strict-continuity trial ends once two retrieval attempts after loss fail.
+        if a.continuity_trial and len(records)>=3 and all(r[1] is None for r in records[-3:]):
+            print(f"Continuity trial ended after failed reacquisition at {t:.2f}",flush=True)
+            break
         if len(records)%25==0:
             print(f"{t:.2f}: {len(frames)} keyframes, {event}",flush=True)
             save(a.out,frames,records,time.monotonic()-begin)
     stats=save(a.out,frames,records,time.monotonic()-begin)
     stats["edges"]=len(graph.ii)
+    stats["continuity_trial"]=a.continuity_trial
     (a.out/"summary.json").write_text(json.dumps(stats,indent=2))
     print(json.dumps(stats))
 
@@ -155,4 +161,5 @@ if __name__=="__main__":
         p.add_argument("--"+key,type=Path,required=True)
     p.add_argument("--start",type=float,required=True)
     p.add_argument("--end",type=float,required=True)
+    p.add_argument("--continuity-trial",action="store_true")
     run(p.parse_args())
