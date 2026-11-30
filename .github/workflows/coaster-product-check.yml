@@ -29,3 +29,14 @@ jobs:
           python -m pip install -q numpy==1.26.4 pycolmap==4.0.2 opencv-python-headless==4.10.0.84
           python experiments/coaster/visual_loops/reconstruct_video.py docs/video-example/video.mp4 "$RUNNER_TEMP/demo" --rate 15
           cat "$RUNNER_TEMP/demo/geometry/summary.json"
+
+      - name: Verify the deployed page
+        run: |
+          for attempt in {1..12}; do
+            if curl -fsSL --max-time 12 https://temesotejam.github.io/mast3r-photo-to-3d/coaster-video-only.html -o "$RUNNER_TEMP/published.html" && cmp -s docs/coaster-video-only.html "$RUNNER_TEMP/published.html"; then
+              echo 'Verified the live Pages HTML against the tested viewer.'
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
